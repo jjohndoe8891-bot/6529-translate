@@ -101,3 +101,11 @@ test("15,003 requires the few form in all four glossary summaries", () => {
   for (const { original, id } of countPhrases(compiled, "de-DE"))
     assert.equal(id, original);
 });
+
+for (const indent of ["", "   "]) {
+  test("heading after a code fence with indent " + indent.length, () => {
+    const source = ["# Test", "", "1. Run", "", indent + "```sh", "   x", indent + "```", "", "## Next"];
+    const { pages } = compile((f) => f === documents.benchmark ? source.join("\n") : text(f));
+    assert.equal(pages.benchmark.at(-1).kind, "h2");
+  });
+}

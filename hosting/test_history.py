@@ -76,3 +76,45 @@ class History(unittest.TestCase):
                 complete.templates(base,site,"123","subject",intake={"StackId":"another stack"})
             with self.assertRaisesRegex(ValueError,"Deploy feedback"):
                 complete.templates(base,site,"123","subject",topic="some alarm")
+
+class Retry(unittest.TestCase):
+    @patch.dict("os.environ", GITHUB_SHA="b"*40, GITHUB_REF="refs/heads/main", SITE_STACK="Demo",
+                DOMAIN="example.org", ACCOUNT="demo", GITHUB_STEP_SUMMARY=history.os.devnull)
+    @patch("publish.head", return_value="b"*40)
+    @patch("publish.subprocess.run")
+    @patch("publish.history.prepare", return_value=({"commit":"b"*40}, {"entries":[]}))
+    @patch("publish.history.record")
+    @patch("publish.urllib.request.urlopen")
+    @patch("publish.boto3.client")
+    def run_case(self, interrupt, client, url, record, prepare, upload, head):
+        import io, publish
+        live = "a"*40
+        def stack(**kwargs):
+            outputs = [{"OutputKey":k,"OutputValue":v} for k,v in {"ReleaseId":live,"Bucket":"test"}.items()]
+            return {"Stacks":[{"StackStatus":"UPDATE_COMPLETE","Outputs":outputs}]}
+        def invoke(**kwargs):
+            nonlocal live
+            request = json.loads(kwargs["Payload"])
+            self.assertEqual(live, request["expected"])
+            old, live = live, request["commit"]
+            return {"Payload":io.StringIO(json.dumps(dict(commit=live, previous=old, verified=True)))}
+        client.return_value.describe_stacks.side_effect = stack
+        client.return_value.invoke.side_effect = invoke
+        url.side_effect = lambda *a, **k: io.StringIO(json.dumps(dict(commit=live)))
+        if interrupt:
+            record.side_effect = KeyboardInterrupt
+            with self.assertRaises(KeyboardInterrupt):
+                publish.publish()
+            self.assertEqual(live, "b"*40)
+            record.reset_mock(side_effect=True)
+        else:
+            publish.publish()
+        publish.publish()
+        self.assertEqual(url.call_count, 2)
+        self.assertEqual(record.call_count, 1)
+
+    def test_completed_then_retried(self):
+        self.run_case(False)
+
+    def test_interrupted_then_retried(self):
+        self.run_case(True)

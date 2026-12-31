@@ -86,7 +86,7 @@ function* parts(m) {
 // Each physical line holds one complete entry, so Git can display a focused diff.
 // Parse lines independently to catch duplicate IDs before JSON.parse hides them.
 function records(path, keys) {
-  const rows = read(path).trim().split(/\r?\n/);
+  const rows = read(path).trimEnd().split(/\r?\n/);
   assert.equal(rows.shift(), "{", path);
   assert.equal(rows.pop(), "}", path);
   assert.equal(rows.length, keys.length, path);
@@ -106,6 +106,7 @@ function records(path, keys) {
         Object.keys(value).length === 1 && Object.hasOwn(value, "topic") &&
         typeof value.topic === "string", path + " " + key + " invalid topic index row");
     }
+    if (!isIndex) assert.deepEqual(Object.keys(item[key]), fields, path + " " + key + " field order");
     result[key] = item[key];
   }
   return result;

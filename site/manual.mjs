@@ -115,7 +115,7 @@ export function compile(read = text) {
       if (!row || row === ">") continue;
       if (row.startsWith("```")) {
         const lines = [];
-        while (++i < rows.length && !rows[i].startsWith("```"))
+        while (++i < rows.length && !rows[i].trimStart().startsWith("```"))
           lines.push(rows[i]);
         if (row === "```text" && key !== "hosting")
           blocks.push({

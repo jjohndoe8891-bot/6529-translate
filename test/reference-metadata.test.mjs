@@ -88,3 +88,13 @@ for (const variant of ["canonical", "byte order mark", "index byte order mark", 
     else assert.throws(() => api.validate(), /es-ES\.json/);
   });
 }
+
+// JSON.parse, which the full build uses, refuses these characters at the end.
+for (const file of ["es-ES.json", "index.json"])
+  for (const [name, end] of [["byte order mark", "\uFEFF"], ["no-break space", "\u00A0"]])
+    test("reference file end: " + name + " in " + file, async (t) => {
+      const { api, write } = await fixture(t);
+      const entry = { term: "nombre", definition: "Un nombre.", example: "Una etiqueta.", distinction: "No es un número." };
+      write("entries/g00001/" + file, row(file === "index.json" ? { topic: "names" } : entry) + end);
+      assert.throws(() => api.validate(), (error) => error.message.includes(file));
+    });
